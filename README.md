@@ -10,10 +10,10 @@ A fast, offline-first prepaid electricity purchase and meter-usage dashboard bui
 | --- | --- | --- |
 | **UI Framework** | **React 19** + **TypeScript** | Modular, strongly-typed component architecture with `React.memo`, `React.lazy`, and `useMemo` |
 | **Build Tool & Bundler** | **Vite 8** | Fast dev server, ES2020 production bundles, CSS code-splitting, and cacheable vendor chunks |
-| **Styling System** | **Tailwind CSS v4** | Utility-first responsive layout, dark/light theming, safe-area support, and custom cubic-bezier motion |
+| **Styling System** | **Tailwind CSS v4** | Utility-first responsive layout, crisp light theme, safe-area support, and custom cubic-bezier motion |
 | **Data Visualization** | **Recharts 3** | Responsive SVG charts (Composed Bar/Line, Donut Pie, Area, Grouped Bar, Trend Line) with smooth animations |
 | **Icons** | **Phosphor Icons (`@phosphor-icons/react`)** | Lightweight vector iconography |
-| **Persistence** | **Browser `localStorage`** | Private, zero-latency client-side storage for entries and theme preference |
+| **Persistence** | **Browser `localStorage`** | Private, zero-latency client-side storage for electricity purchases and meter readings |
 | **Testing** | **Node.js Built-in Test Runner (`node:test`)** via `tsx` | Fast deterministic unit tests for prepaid meter math, aggregation, report filters, and CSV export |
 | **Hosting / CI-CD** | **GitHub Actions + GitHub Pages** | Automated test, type-check, Vite build, and static deployment on every push to `main` |
 
@@ -26,7 +26,7 @@ flowchart TB
     User([User on Mobile or Desktop Browser]) --> UI
 
     subgraph UI[React 19 + Tailwind CSS v4 Interface]
-        Header[HeaderNav\nOverview · History · Reports · Theme]
+        Header[HeaderNav\nOverview · History · Reports]
         Step1[Step 1: EntryFormPanel\nBuy Units & Meter Reading]
         Step2[Step 2: TrendChartCard\nAnimated KPIs & Composed Chart]
         Step3[Step 3: ChartsCarouselRow\nPie · Meter Balance · Bought vs Used · Cumulative · Rate]

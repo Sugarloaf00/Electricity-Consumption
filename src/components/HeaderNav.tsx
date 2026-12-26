@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Moon, Plus, Sun } from '@phosphor-icons/react';
+import { Plus } from '@phosphor-icons/react';
 import { PrimaryPillButton } from './BezelCard';
 
 export type ActiveTab = 'overview' | 'history' | 'reports';
@@ -8,8 +8,6 @@ interface HeaderNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   onOpenQuickLog: () => void;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string }> = [
@@ -22,8 +20,6 @@ export const HeaderNav = React.memo(function HeaderNav({
   activeTab,
   onSelectTab,
   onOpenQuickLog,
-  theme,
-  onToggleTheme,
 }: HeaderNavProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -75,19 +71,6 @@ export const HeaderNav = React.memo(function HeaderNav({
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-[#4B525B] hover:text-[#111315] hover:bg-black/[0.05] dark:text-[#9CA3AF] dark:hover:text-[#F4F5F7] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun size={18} weight="light" />
-              ) : (
-                <Moon size={18} weight="light" />
-              )}
-            </button>
-
             <PrimaryPillButton
               size="sm"
               onClick={onOpenQuickLog}

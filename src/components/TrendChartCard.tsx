@@ -21,7 +21,6 @@ interface TrendChartCardProps {
   granularity: Granularity;
   onChangeGranularity: (g: Granularity) => void;
   currency: CurrencyCode;
-  theme: 'light' | 'dark';
   onOpenQuickLog: () => void;
   stepNumber?: number;
   className?: string;
@@ -35,7 +34,6 @@ export const TrendChartCard = React.memo(function TrendChartCard({
   granularity,
   onChangeGranularity,
   currency,
-  theme,
   onOpenQuickLog,
   stepNumber,
   className = '',
@@ -43,12 +41,11 @@ export const TrendChartCard = React.memo(function TrendChartCard({
   const [metricView, setMetricView] = useState<MetricView>('both');
   const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
 
-  const isDark = theme === 'dark';
-  const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(17,19,21,0.07)';
-  const axisTick = isDark ? '#949BA6' : '#5B616A';
-  const boughtBarFill = isDark ? '#10B981' : '#059669';
-  const usedBarFill = isDark ? '#38BDF8' : '#0284C7';
-  const lineStroke = isDark ? '#F59E0B' : '#D97706';
+  const gridStroke = 'rgba(17,19,21,0.07)';
+  const axisTick = '#5B616A';
+  const boughtBarFill = '#059669';
+  const usedBarFill = '#0284C7';
+  const lineStroke = '#D97706';
 
   const hasUsageReadings = summaries.some((s) => s.usedKwh > 0);
 
@@ -297,7 +294,7 @@ export const TrendChartCard = React.memo(function TrendChartCard({
                 )}
                 <Tooltip
                   cursor={{
-                    fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(17,19,21,0.04)',
+                    fill: 'rgba(17,19,21,0.04)',
                   }}
                   content={({ active, payload }) => {
                     if (!active || !payload || payload.length === 0) return null;
@@ -382,7 +379,7 @@ export const TrendChartCard = React.memo(function TrendChartCard({
                       r: 6,
                       fill: lineStroke,
                       strokeWidth: 2,
-                      stroke: isDark ? '#13161B' : '#FFFFFF',
+                      stroke: '#FFFFFF',
                     }}
                     isAnimationActive={true}
                     animationBegin={180}

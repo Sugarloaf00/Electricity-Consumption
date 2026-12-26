@@ -13,9 +13,7 @@ import {
 } from './utils/electricity';
 import {
   loadEntries,
-  loadThemePreference,
   saveEntries,
-  saveThemePreference,
   triggerFileDownload,
 } from './services/storage';
 import { BezelCard } from './components/BezelCard';
@@ -49,7 +47,6 @@ function TabLoadingFallback() {
 
 export default function App() {
   const [entries, setEntries] = useState<ElectricityEntry[]>(() => loadEntries());
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadThemePreference());
 
   // UI state
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -62,10 +59,6 @@ export default function App() {
   useEffect(() => {
     saveEntries(entries);
   }, [entries]);
-
-  useEffect(() => {
-    saveThemePreference(theme);
-  }, [theme]);
 
   useEffect(() => {
     if (!statusMessage) return;
@@ -85,10 +78,6 @@ export default function App() {
     () => computeOverviewMetrics(entries, getTodayIsoDate(), reconciledEntries),
     [entries, reconciledEntries]
   );
-
-  const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
 
   const handleOpenQuickLog = useCallback(() => {
     setEditingEntry(null);
@@ -194,13 +183,11 @@ export default function App() {
   }, [entries, summaries, granularity]);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F6F6F3] dark:bg-[#08090B] text-[#111315] dark:text-[#F4F5F7]">
+    <div className="min-h-[100dvh] flex flex-col bg-[#F6F6F3] text-[#111315]">
       <HeaderNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenQuickLog={handleOpenQuickLog}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
       />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-8 pt-4 sm:pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5">
@@ -258,7 +245,6 @@ export default function App() {
                   granularity={granularity}
                   onChangeGranularity={setGranularity}
                   currency={CURRENCY}
-                  theme={theme}
                   onOpenQuickLog={handleOpenQuickLog}
                 />
               </div>
@@ -272,7 +258,6 @@ export default function App() {
               summaries={summaries}
               granularity={granularity}
               currency={CURRENCY}
-              theme={theme}
             />
 
             {/* Step 4: Summary, Manage Entries (Edit/Delete), CSV & Reports */}
@@ -310,7 +295,6 @@ export default function App() {
             <ReportsView
               entries={entries}
               currency={CURRENCY}
-              theme={theme}
               onStatusMessage={setStatusMessage}
             />
           </Suspense>

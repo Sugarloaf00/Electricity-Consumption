@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where([data-theme="dark-disabled"]));
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -32,10 +32,6 @@
   input[type="search"] {
     min-width: 0;
     max-width: 100%;
-  }
-
-  .dark body {
-    letter-spacing: 0.008em;
   }
 }
 

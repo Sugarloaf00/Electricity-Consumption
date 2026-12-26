@@ -47,12 +47,10 @@ interface ChartsCarouselRowProps {
   summaries: PeriodSummary[];
   granularity: Granularity;
   currency: CurrencyCode;
-  theme: 'light' | 'dark';
   stepNumber?: number;
 }
 
-const LIGHT_SLICE_COLORS = ['#059669', '#D97706', '#0284C7', '#475569', '#E11D48', '#6366F1'];
-const DARK_SLICE_COLORS = ['#10B981', '#F59E0B', '#38BDF8', '#94A3B8', '#FB7185', '#818CF8'];
+const SLICE_COLORS = ['#059669', '#D97706', '#0284C7', '#475569', '#E11D48', '#6366F1'];
 
 export const ChartsCarouselRow = React.memo(function ChartsCarouselRow({
   entries,
@@ -60,18 +58,16 @@ export const ChartsCarouselRow = React.memo(function ChartsCarouselRow({
   summaries,
   granularity,
   currency,
-  theme,
   stepNumber,
 }: ChartsCarouselRowProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const isDark = theme === 'dark';
   const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
-  const sliceColors = isDark ? DARK_SLICE_COLORS : LIGHT_SLICE_COLORS;
-  const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(17,19,21,0.07)';
-  const axisTick = isDark ? '#949BA6' : '#5B616A';
-  const emeraldStroke = isDark ? '#10B981' : '#059669';
-  const skyStroke = isDark ? '#38BDF8' : '#0284C7';
-  const amberStroke = isDark ? '#F59E0B' : '#D97706';
+  const sliceColors = SLICE_COLORS;
+  const gridStroke = 'rgba(17,19,21,0.07)';
+  const axisTick = '#5B616A';
+  const emeraldStroke = '#059669';
+  const skyStroke = '#0284C7';
+  const amberStroke = '#D97706';
 
   const granNoun =
     granularity === 'daily' ? 'day' : granularity === 'weekly' ? 'week' : 'month';
@@ -430,7 +426,7 @@ export const ChartsCarouselRow = React.memo(function ChartsCarouselRow({
                   />
                   <Tooltip
                     cursor={{
-                      fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(17,19,21,0.04)',
+                      fill: 'rgba(17,19,21,0.04)',
                     }}
                     content={({ active, payload }) => {
                       if (!active || !payload || payload.length === 0) return null;

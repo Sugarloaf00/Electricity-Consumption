@@ -43,14 +43,12 @@ import { BezelCard, PrimaryPillButton } from './BezelCard';
 interface ReportsViewProps {
   entries: ElectricityEntry[];
   currency: CurrencyCode;
-  theme: 'light' | 'dark';
   onStatusMessage: (msg: string) => void;
 }
 
 export function ReportsView({
   entries,
   currency,
-  theme,
   onStatusMessage,
 }: ReportsViewProps) {
   const availableMonths = useMemo(() => getAvailableMonths(entries), [entries]);
@@ -131,13 +129,12 @@ export function ReportsView({
     onStatusMessage(`Exported CSV report for ${rangeLabel}.`);
   };
 
-  const isDark = theme === 'dark';
   const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
-  const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(17,19,21,0.07)';
-  const axisTick = isDark ? '#949BA6' : '#5B616A';
-  const boughtFill = isDark ? '#10B981' : '#059669';
-  const usedFill = isDark ? '#38BDF8' : '#0284C7';
-  const costStroke = isDark ? '#F59E0B' : '#D97706';
+  const gridStroke = 'rgba(17,19,21,0.07)';
+  const axisTick = '#5B616A';
+  const boughtFill = '#059669';
+  const usedFill = '#0284C7';
+  const costStroke = '#D97706';
 
   return (
     <div className="space-y-5 animate-soft-reveal">

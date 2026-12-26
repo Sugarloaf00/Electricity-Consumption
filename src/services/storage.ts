@@ -2,7 +2,6 @@ import { ElectricityEntry } from '../types/energy';
 
 const KEYS = {
   ENTRIES: 'kragverbruik_entries_v1',
-  THEME: 'kragverbruik_theme',
 };
 
 function safeReadJson<T>(key: string, fallback: T): T {
@@ -53,28 +52,6 @@ export function saveEntries(entries: ElectricityEntry[]): void {
   } catch {
     // Ignore storage quota errors gracefully
   }
-}
-
-export function loadThemePreference(): 'light' | 'dark' {
-  try {
-    const saved = window.localStorage.getItem(KEYS.THEME);
-    if (saved === 'dark' || saved === 'light') return saved;
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-  } catch {
-    // Ignore
-  }
-  return 'light';
-}
-
-export function saveThemePreference(theme: 'light' | 'dark'): void {
-  try {
-    window.localStorage.setItem(KEYS.THEME, theme);
-  } catch {
-    // Ignore
-  }
-  document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
 export function triggerFileDownload(content: string, filename: string, mimeType: string): void {
