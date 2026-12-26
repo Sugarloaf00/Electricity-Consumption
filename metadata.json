@@ -1,0 +1,6 @@
+{
+  "name": "Kragverbruik",
+  "description": "Simple offline-first electricity consumption and cost tracker with customizable tariffs, daily/weekly/monthly charts, report exports, and automatic Google Sheets sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

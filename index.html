@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Electricity Overview — Simple Electricity Usage & Cost Tracker</title>
+    <meta
+      name="description"
+      content="Track electricity purchases in South African Rand (R), log meter readings to measure actual kWh usage, explore animated charts, and generate custom date reports and CSV exports."
+    />
+    <meta property="og:title" content="Electricity Overview — Simple Electricity Usage & Cost Tracker" />
+    <meta
+      property="og:description"
+      content="Track electricity purchases in South African Rand (R), log meter readings to measure actual kWh usage, explore animated charts, and generate custom date reports and CSV exports."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('kragverbruik_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6F6F3] text-[#111315] dark:bg-[#08090B] dark:text-[#F4F5F7] antialiased selection:bg-emerald-500/20 selection:text-emerald-900 dark:selection:text-emerald-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
