@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { GearSix, Plus } from '@phosphor-icons/react';
-import { PrimaryPillButton } from './BezelCard';
+import { GearSix } from '@phosphor-icons/react';
 
 export type ActiveTab = 'overview' | 'history' | 'reports';
 
 interface HeaderNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  onOpenQuickLog: () => void;
   onOpenSettings: () => void;
 }
 
@@ -20,7 +18,6 @@ const NAV_ITEMS: Array<{ id: ActiveTab; label: string }> = [
 export const HeaderNav = React.memo(function HeaderNav({
   activeTab,
   onSelectTab,
-  onOpenQuickLog,
   onOpenSettings,
 }: HeaderNavProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -88,17 +85,6 @@ export const HeaderNav = React.memo(function HeaderNav({
             >
               <GearSix size={18} weight="light" />
             </button>
-
-            <PrimaryPillButton
-              size="sm"
-              onClick={onOpenQuickLog}
-              icon={<Plus size={14} weight="light" />}
-              aria-label="Log Entry"
-            >
-              <span>
-                Log<span className="hidden min-[380px]:inline"> Entry</span>
-              </span>
-            </PrimaryPillButton>
 
             {/* Mobile Hamburger Morph */}
             <button

@@ -217,7 +217,6 @@ export default function App() {
       <HeaderNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onOpenQuickLog={handleOpenQuickLog}
         onOpenSettings={handleOpenSettings}
       />
 
