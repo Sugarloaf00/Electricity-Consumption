@@ -766,7 +766,7 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
   const totals = useMemo(() => {
     const paid = round2(data.reduce((s, d) => s + d.paidRand, 0));
     const used = round2(data.reduce((s, d) => s + d.usedValueRand, 0));
-    return { paid, used, diff: round2(paid - used) };
+    return { paid, used };
   }, [data]);
 
   return (
@@ -796,14 +796,6 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
               <strong style={{ color: colors.usageText }}>
                 {formatMoney(totals.used, currency)}
               </strong>
-            </span>
-            <span aria-hidden="true" className="text-black/20">
-              ·
-            </span>
-            <span className="text-[#111315]">
-              {totals.diff >= 0
-                ? `+${formatMoney(totals.diff, currency)} credit built`
-                : `${formatMoney(totals.diff, currency)} credit drawn`}
             </span>
           </div>
         )}
@@ -904,14 +896,6 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
                             <span>Units</span>
                             <span>
                               +{formatKwh(row.boughtKwh)} / -{formatKwh(row.usedKwh)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-4 pt-1 border-t border-black/[0.06]">
-                            <span className="text-[#5B616A]">Net credit</span>
-                            <span className="font-semibold text-[#111315]">
-                              {row.netCreditDiffRand >= 0
-                                ? `+${formatMoney(row.netCreditDiffRand, currency)}`
-                                : formatMoney(row.netCreditDiffRand, currency)}
                             </span>
                           </div>
                         </div>
