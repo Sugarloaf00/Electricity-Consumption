@@ -38,22 +38,14 @@ import {
   calculateReadingUsage,
   formatShortDate,
 } from '../utils/usageAnalytics';
+import {
+  ChartAccents,
+  ResolvedChartColors,
+  resolveChartColors,
+} from '../utils/chartTheme';
 import { BezelCard, PrimaryPillButton } from './BezelCard';
 
-export const CHART_COLORS = {
-  grid: 'rgba(17, 19, 21, 0.08)',
-  axisTick: '#5B616A',
-  cursorFill: 'rgba(17, 19, 21, 0.04)',
-  usage: '#0284C7',
-  usageText: '#0369A1',
-  paid: '#059669',
-  paidText: '#047857',
-  balance: '#059669',
-  forecast: '#D97706',
-  rate: '#D97706',
-  rateText: '#B45309',
-  avgLine: '#64748B',
-} as const;
+export const CHART_COLORS = resolveChartColors();
 
 export const AXIS_TICK_STYLE = {
   fill: CHART_COLORS.axisTick,
@@ -107,12 +99,13 @@ export interface UsageOverTimeChartProps {
   title?: string;
   subtitle?: string;
   testId?: string;
+  chartAccents?: ChartAccents;
 }
 
 /**
  * Chart 1 (also shared with ReportsView):
- * Answers "How much do I use per day, week or month, in kWh and in rand?"
- * Strictly one unit per y-axis (toggleable between kWh and Rand).
+ * Answers "How much do I use per day, week or month, in kWh and in R?"
+ * Strictly one unit per y-axis (toggleable between kWh and R).
  */
 export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
   usage,
@@ -126,12 +119,14 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
   title,
   subtitle,
   testId = 'chart-usage-over-time',
+  chartAccents,
 }: UsageOverTimeChartProps) {
   const [internalUnit, setInternalUnit] = useState<UsageUnit>('kwh');
   const unit = controlledUnit ?? internalUnit;
   const setUnit = onChangeUnit ?? setInternalUnit;
 
   const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
+  const colors = useMemo(() => resolveChartColors(chartAccents), [chartAccents]);
 
   const series = useMemo(
     () => buildUsagePeriodSeries(usage, granularity),
@@ -156,7 +151,7 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
   const showRandMissingState = unit === 'rand' && !usage.hasPricing && series.length > 0;
   // When showing >31 daily estimate points, a stepped area chart cleanly reveals reading-interval plateaus without thin barcode stripes
   const useSteppedDailyArea = granularity === 'daily' && series.length > 31;
-  const activeColor = unit === 'kwh' ? CHART_COLORS.usage : CHART_COLORS.paid;
+  const activeColor = unit === 'kwh' ? colors.usage : colors.paid;
   const gradientId = `usageAreaFill-${testId}-${unit}`;
 
   const defaultTitle =
@@ -193,11 +188,13 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
         <div className="mt-2 pt-2 border-t border-black/[0.06] space-y-1 font-mono tabular-nums">
           <div className="flex items-center justify-between gap-4">
             <span className="text-[#5B616A]">Est. used</span>
-            <span className="font-semibold text-[#0369A1]">{formatKwh(row.usedKwh)}</span>
+            <span className="font-semibold" style={{ color: colors.usageText }}>
+              {formatKwh(row.usedKwh)}
+            </span>
           </div>
           <div className="flex items-center justify-between gap-4">
             <span className="text-[#5B616A]">Est. value</span>
-            <span className="font-semibold text-[#047857]">
+            <span className="font-semibold" style={{ color: colors.paidText }}>
               {row.estimatedValueRand !== null
                 ? formatMoney(row.estimatedValueRand, currency)
                 : 'No purchase price'}
@@ -499,6 +496,7 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
 interface UnitsRunwayChartProps {
   forecast: BalanceRunwayForecast;
   currency: CurrencyCode;
+  colors: ResolvedChartColors;
   className?: string;
 }
 
@@ -510,6 +508,7 @@ interface UnitsRunwayChartProps {
 const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
   forecast,
   currency,
+  colors,
   className = '',
 }: UnitsRunwayChartProps) {
   // Deduplicate adjacent same-day x-axis tick labels while preserving every chronological point & full tooltip
@@ -551,7 +550,10 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
               <div className="text-[11px] text-[#5B616A]">
                 {forecast.isAdjustedForToday ? 'Est. units left today' : 'Units on meter'}
               </div>
-              <div className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-[#047857]">
+              <div
+                className="font-mono text-lg sm:text-xl font-semibold tabular-nums"
+                style={{ color: colors.paidText }}
+              >
                 {formatKwh(headlineUnits ?? 0)}
               </div>
               {forecast.isAdjustedForToday && forecast.lastEventDate && (
@@ -564,7 +566,10 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
 
             <div>
               <div className="text-[11px] text-[#5B616A]">Projected run-out</div>
-              <div className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-[#B45309]">
+              <div
+                className="font-mono text-lg sm:text-xl font-semibold tabular-nums"
+                style={{ color: colors.rateText }}
+              >
                 {forecast.projectedRunOutDate
                   ? formatHumanDate(forecast.projectedRunOutDate)
                   : 'Needs 2 readings'}
@@ -598,7 +603,8 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
               <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className="w-3.5 h-0.5 rounded-full bg-[#059669]"
+                  className="w-3.5 h-0.5 rounded-full"
+                  style={{ backgroundColor: colors.balance }}
                 />
                 Recorded balance (kWh)
               </span>
@@ -606,7 +612,8 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     aria-hidden="true"
-                    className="w-4 border-t-2 border-dashed border-[#D97706]"
+                    className="w-4 border-t-2 border-dashed"
+                    style={{ borderColor: colors.forecast }}
                   />
                   Projected run-out (est.)
                 </span>
@@ -629,8 +636,8 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
               >
                 <defs>
                   <linearGradient id="runwayBalanceFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={CHART_COLORS.balance} stopOpacity={0.22} />
-                    <stop offset="95%" stopColor={CHART_COLORS.balance} stopOpacity={0.01} />
+                    <stop offset="5%" stopColor={colors.balance} stopOpacity={0.22} />
+                    <stop offset="95%" stopColor={colors.balance} stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -681,11 +688,11 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
                               {pt.kind === 'forecast' ? 'Est. left' : 'Balance'}
                             </span>
                             <span
-                              className={
-                                pt.kind === 'forecast'
-                                  ? 'font-semibold text-[#B45309]'
-                                  : 'font-semibold text-[#047857]'
-                              }
+                              className="font-semibold"
+                              style={{
+                                color:
+                                  pt.kind === 'forecast' ? colors.rateText : colors.paidText,
+                              }}
                             >
                               {formatKwh(balanceVal)}
                             </span>
@@ -707,24 +714,24 @@ const UnitsRunwayChart = React.memo(function UnitsRunwayChart({
                   type="linear"
                   dataKey="actualBalance"
                   name="Recorded balance (kWh)"
-                  stroke={CHART_COLORS.balance}
+                  stroke={colors.balance}
                   strokeWidth={2.25}
                   fill="url(#runwayBalanceFill)"
                   connectNulls={false}
-                  dot={{ r: 3.5, fill: CHART_COLORS.balance, strokeWidth: 0 }}
-                  activeDot={{ r: 5.5, fill: CHART_COLORS.balance, stroke: '#FFFFFF', strokeWidth: 2 }}
+                  dot={{ r: 3.5, fill: colors.balance, strokeWidth: 0 }}
+                  activeDot={{ r: 5.5, fill: colors.balance, stroke: '#FFFFFF', strokeWidth: 2 }}
                   isAnimationActive={false}
                 />
                 <Line
                   type="linear"
                   dataKey="projectedBalance"
                   name="Projected run-out (kWh)"
-                  stroke={CHART_COLORS.forecast}
+                  stroke={colors.forecast}
                   strokeWidth={2.25}
                   strokeDasharray="6 5"
                   connectNulls={false}
-                  dot={{ r: 4, fill: '#FFFFFF', stroke: CHART_COLORS.forecast, strokeWidth: 2 }}
-                  activeDot={{ r: 5.5, fill: CHART_COLORS.forecast, stroke: '#FFFFFF', strokeWidth: 2 }}
+                  dot={{ r: 4, fill: '#FFFFFF', stroke: colors.forecast, strokeWidth: 2 }}
+                  activeDot={{ r: 5.5, fill: colors.forecast, stroke: '#FFFFFF', strokeWidth: 2 }}
                   isAnimationActive={false}
                 />
               </ComposedChart>
@@ -740,17 +747,19 @@ interface MonthlyPaidVsUsedChartProps {
   data: MonthlySpendVsUsagePoint[];
   hasPricing: boolean;
   currency: CurrencyCode;
+  colors: ResolvedChartColors;
 }
 
 /**
  * Chart 3:
  * Answers "What did I pay each month compared with the value of what I used?"
- * Single Y-axis (Rand): grouped bars comparing monthly Cash Paid vs Estimated Value Used.
+ * Single Y-axis (R): grouped bars comparing monthly Cash Paid vs Estimated Value Used.
  */
 const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
   data,
   hasPricing,
   currency,
+  colors,
 }: MonthlyPaidVsUsedChartProps) {
   const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
 
@@ -774,14 +783,19 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
         {data.length > 0 && hasPricing && (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#5B616A]">
             <span>
-              Paid <strong className="text-[#047857]">{formatMoney(totals.paid, currency)}</strong>
+              Paid{' '}
+              <strong style={{ color: colors.paidText }}>
+                {formatMoney(totals.paid, currency)}
+              </strong>
             </span>
             <span aria-hidden="true" className="text-black/20">
               ·
             </span>
             <span>
               Est. used{' '}
-              <strong className="text-[#0369A1]">{formatMoney(totals.used, currency)}</strong>
+              <strong style={{ color: colors.usageText }}>
+                {formatMoney(totals.used, currency)}
+              </strong>
             </span>
             <span aria-hidden="true" className="text-black/20">
               ·
@@ -812,14 +826,16 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
               <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className="w-2.5 h-2.5 rounded-xs bg-[#059669]"
+                  className="w-2.5 h-2.5 rounded-xs"
+                  style={{ backgroundColor: colors.paid }}
                 />
                 Paid ({currencySymbol})
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]"
+                  className="w-2.5 h-2.5 rounded-xs"
+                  style={{ backgroundColor: colors.usage }}
                 />
                 Value used ({currencySymbol}, est.)
               </span>
@@ -874,13 +890,13 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
                         <div className="mt-2 pt-2 border-t border-black/[0.06] space-y-1 font-mono tabular-nums">
                           <div className="flex items-center justify-between gap-4">
                             <span className="text-[#5B616A]">Paid</span>
-                            <span className="font-semibold text-[#047857]">
+                            <span className="font-semibold" style={{ color: colors.paidText }}>
                               {formatMoney(row.paidRand, currency)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-4">
                             <span className="text-[#5B616A]">Value used (est.)</span>
-                            <span className="font-semibold text-[#0369A1]">
+                            <span className="font-semibold" style={{ color: colors.usageText }}>
                               {formatMoney(row.usedValueRand, currency)}
                             </span>
                           </div>
@@ -906,7 +922,7 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
                 <Bar
                   dataKey="paidRand"
                   name={`Paid (${currencySymbol})`}
-                  fill={CHART_COLORS.paid}
+                  fill={colors.paid}
                   radius={[6, 6, 0, 0]}
                   maxBarSize={28}
                   isAnimationActive={false}
@@ -914,7 +930,7 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
                 <Bar
                   dataKey="usedValueRand"
                   name={`Value used (${currencySymbol}, est.)`}
-                  fill={CHART_COLORS.usage}
+                  fill={colors.usage}
                   radius={[6, 6, 0, 0]}
                   maxBarSize={28}
                   isAnimationActive={false}
@@ -931,6 +947,7 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
 interface PurchaseUnitPriceChartProps {
   summary: PurchasePriceSummary;
   currency: CurrencyCode;
+  colors: ResolvedChartColors;
 }
 
 /**
@@ -941,6 +958,7 @@ interface PurchaseUnitPriceChartProps {
 const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
   summary,
   currency,
+  colors,
 }: PurchaseUnitPriceChartProps) {
   const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
 
@@ -973,7 +991,7 @@ const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#5B616A]">
             <span>
               Weighted avg{' '}
-              <strong className="text-[#B45309]">
+              <strong style={{ color: colors.rateText }}>
                 {formatMoney(summary.weightedAvgRate, currency)}/kWh
               </strong>
             </span>
@@ -1008,7 +1026,8 @@ const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
               <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className="w-2.5 h-2.5 rounded-full bg-[#D97706]"
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: colors.rate }}
                 />
                 Purchase rate ({currencySymbol}/kWh)
               </span>
@@ -1082,7 +1101,7 @@ const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
                         <div className="mt-2 pt-2 border-t border-black/[0.06] space-y-1 font-mono tabular-nums">
                           <div className="flex items-center justify-between gap-4">
                             <span className="text-[#5B616A]">Price / kWh</span>
-                            <span className="font-semibold text-[#B45309]">
+                            <span className="font-semibold" style={{ color: colors.rateText }}>
                               {formatMoney(pt.ratePerKwh, currency)}
                             </span>
                           </div>
@@ -1094,7 +1113,7 @@ const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
                           </div>
                           <div className="flex items-center justify-between gap-4">
                             <span className="text-[#5B616A]">Received</span>
-                            <span className="text-[#047857]">{formatKwh(pt.kwh)}</span>
+                            <span style={{ color: colors.paidText }}>{formatKwh(pt.kwh)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-4 pt-1 border-t border-black/[0.06]">
                             <span className="text-[#5B616A]">vs avg</span>
@@ -1113,10 +1132,10 @@ const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
                   type="monotone"
                   dataKey="ratePerKwh"
                   name={`Price (${currencySymbol}/kWh)`}
-                  stroke={CHART_COLORS.rate}
+                  stroke={colors.rate}
                   strokeWidth={2.25}
-                  dot={{ r: 4.5, fill: CHART_COLORS.rate, stroke: '#FFFFFF', strokeWidth: 1.5 }}
-                  activeDot={{ r: 6, fill: CHART_COLORS.rate, stroke: '#FFFFFF', strokeWidth: 2 }}
+                  dot={{ r: 4.5, fill: colors.rate, stroke: '#FFFFFF', strokeWidth: 1.5 }}
+                  activeDot={{ r: 6, fill: colors.rate, stroke: '#FFFFFF', strokeWidth: 2 }}
                   isAnimationActive={false}
                 />
               </LineChart>
@@ -1139,11 +1158,12 @@ export interface ChartsPanelProps {
   /** When false, renders Charts 2–4 cleanly while Chart 1 sits in the hero bento above */
   includeUsageChart?: boolean;
   onOpenQuickLog?: () => void;
+  chartAccents?: ChartAccents;
 }
 
 /**
  * Unified 4-question electricity charts panel:
- * 1. Usage per day/week/month (kWh & Rand, single y-axis, labeled estimates)
+ * 1. Usage per day/week/month (kWh & R, single y-axis, labeled estimates)
  * 2. Units left & projected run-out date
  * 3. Monthly paid vs estimated value used
  * 4. Cost per kWh for each purchase
@@ -1158,7 +1178,10 @@ export const ChartsPanel = React.memo(function ChartsPanel({
   stepNumber,
   includeUsageChart = true,
   onOpenQuickLog,
+  chartAccents,
 }: ChartsPanelProps) {
+  const colors = useMemo(() => resolveChartColors(chartAccents), [chartAccents]);
+
   const usage = useMemo(
     () => providedUsage ?? calculateReadingUsage(entries),
     [providedUsage, entries]
@@ -1217,12 +1240,13 @@ export const ChartsPanel = React.memo(function ChartsPanel({
               onChangeGranularity={onChangeGranularity}
               currency={currency}
               onOpenQuickLog={onOpenQuickLog}
+              chartAccents={chartAccents}
             />
           </div>
         )}
 
         <div className="lg:col-span-2 min-w-0">
-          <UnitsRunwayChart forecast={forecast} currency={currency} />
+          <UnitsRunwayChart forecast={forecast} currency={currency} colors={colors} />
         </div>
 
         <div className="min-w-0">
@@ -1230,11 +1254,12 @@ export const ChartsPanel = React.memo(function ChartsPanel({
             data={monthlyPaidVsUsed}
             hasPricing={usage.hasPricing}
             currency={currency}
+            colors={colors}
           />
         </div>
 
         <div className="min-w-0">
-          <PurchaseUnitPriceChart summary={purchasePrices} currency={currency} />
+          <PurchaseUnitPriceChart summary={purchasePrices} currency={currency} colors={colors} />
         </div>
       </div>
     </section>

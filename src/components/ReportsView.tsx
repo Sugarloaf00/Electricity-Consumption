@@ -30,6 +30,7 @@ import {
   buildBalanceRunwayForecast,
   calculateReadingUsage,
 } from '../utils/usageAnalytics';
+import { ChartAccents, resolveChartColors } from '../utils/chartTheme';
 import { triggerFileDownload } from '../services/storage';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BezelCard, PrimaryPillButton } from './BezelCard';
@@ -39,13 +40,16 @@ interface ReportsViewProps {
   entries: ElectricityEntry[];
   currency: CurrencyCode;
   onStatusMessage: (msg: string) => void;
+  chartAccents?: ChartAccents;
 }
 
 export function ReportsView({
   entries,
   currency,
   onStatusMessage,
+  chartAccents,
 }: ReportsViewProps) {
+  const colors = useMemo(() => resolveChartColors(chartAccents), [chartAccents]);
   const availableMonths = useMemo(() => getAvailableMonths(entries), [entries]);
 
   const [filterMode, setFilterMode] = useState<ReportFilterMode>('all');
@@ -437,7 +441,10 @@ export function ReportsView({
 
               <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] border border-black/[0.05] min-w-0">
                 <div className="text-[11px] sm:text-xs text-[#5B616A]">Units Bought</div>
-                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#047857] truncate">
+                <div
+                  className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums truncate"
+                  style={{ color: colors.paidText }}
+                >
                   <AnimatedNumber value={reportMetrics.totalBoughtKwh} formatter={formatKwh} />
                 </div>
                 <div className="mt-1 text-[11px] font-mono text-[#5B616A] truncate">
@@ -449,7 +456,10 @@ export function ReportsView({
 
               <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] border border-black/[0.05] min-w-0">
                 <div className="text-[11px] sm:text-xs text-[#5B616A]">Measured Usage</div>
-                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#0369A1] truncate">
+                <div
+                  className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums truncate"
+                  style={{ color: colors.usageText }}
+                >
                   <AnimatedNumber
                     value={filteredUsage.totalMeasuredUsedKwh}
                     formatter={formatKwh}
@@ -516,13 +526,14 @@ export function ReportsView({
               </div>
             </div>
 
-            {/* Visual Report Chart — matches Overview ChartsPanel style (single y-axis, kWh or Rand) */}
+            {/* Visual Report Chart — matches Overview ChartsPanel style (single y-axis, kWh or R) */}
             <div className="pt-1">
               <UsageOverTimeChart
                 embedded
                 usage={filteredUsage}
                 granularity={granularity}
                 currency={currency}
+                chartAccents={chartAccents}
                 testId="report-chart"
               />
             </div>

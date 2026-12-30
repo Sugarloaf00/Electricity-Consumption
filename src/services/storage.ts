@@ -1,7 +1,9 @@
 import { ElectricityEntry } from '../types/energy';
+import { ChartAccents, sanitizeChartAccents } from '../utils/chartTheme';
 
 const KEYS = {
   ENTRIES: 'kragverbruik_entries_v1',
+  CHART_ACCENTS: 'kragverbruik_chart_accents_v1',
 };
 
 function safeReadJson<T>(key: string, fallback: T): T {
@@ -11,6 +13,22 @@ function safeReadJson<T>(key: string, fallback: T): T {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
+  }
+}
+
+export function loadChartAccents(): ChartAccents {
+  const parsed = safeReadJson<unknown>(KEYS.CHART_ACCENTS, null);
+  return sanitizeChartAccents(parsed);
+}
+
+export function saveChartAccents(accents: ChartAccents): void {
+  try {
+    window.localStorage.setItem(
+      KEYS.CHART_ACCENTS,
+      JSON.stringify(sanitizeChartAccents(accents))
+    );
+  } catch {
+    // Ignore storage quota errors gracefully
   }
 }
 

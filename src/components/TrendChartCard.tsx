@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { CurrencyCode, Granularity, OverviewMetrics } from '../types/energy';
+import { ChartAccents, resolveChartColors } from '../utils/chartTheme';
 import { formatKwh, formatMoney } from '../utils/electricity';
 import {
   BalanceRunwayForecast,
@@ -18,6 +19,7 @@ interface TrendChartCardProps {
   onChangeGranularity: (g: Granularity) => void;
   currency: CurrencyCode;
   onOpenQuickLog: () => void;
+  chartAccents?: ChartAccents;
   stepNumber?: number;
   className?: string;
 }
@@ -30,9 +32,12 @@ export const TrendChartCard = React.memo(function TrendChartCard({
   onChangeGranularity,
   currency,
   onOpenQuickLog,
+  chartAccents,
   stepNumber,
   className = '',
 }: TrendChartCardProps) {
+  const colors = useMemo(() => resolveChartColors(chartAccents), [chartAccents]);
+
   const displayUnitsLeft =
     forecast.isAdjustedForToday && forecast.estimatedCurrentBalanceKwh !== null
       ? forecast.estimatedCurrentBalanceKwh
@@ -68,7 +73,10 @@ export const TrendChartCard = React.memo(function TrendChartCard({
             <div className="text-[11px] text-[#5B616A]">
               {forecast.isAdjustedForToday ? 'Est. Units Left' : 'Meter Balance'}
             </div>
-            <div className="mt-0.5 font-mono text-base sm:text-lg font-semibold tabular-nums text-[#047857]">
+            <div
+              className="mt-0.5 font-mono text-base sm:text-lg font-semibold tabular-nums"
+              style={{ color: colors.paidText }}
+            >
               {displayUnitsLeft !== null ? (
                 <AnimatedNumber value={displayUnitsLeft} formatter={formatKwh} />
               ) : (
@@ -84,7 +92,10 @@ export const TrendChartCard = React.memo(function TrendChartCard({
 
           <div className="rounded-xl px-3 py-2.5 bg-[#F6F6F3] border border-black/[0.05]">
             <div className="text-[11px] text-[#5B616A]">Est. Daily Usage</div>
-            <div className="mt-0.5 font-mono text-base sm:text-lg font-semibold tabular-nums text-[#0369A1]">
+            <div
+              className="mt-0.5 font-mono text-base sm:text-lg font-semibold tabular-nums"
+              style={{ color: colors.usageText }}
+            >
               {forecast.dailyBurnRateKwh !== null ? (
                 <AnimatedNumber value={forecast.dailyBurnRateKwh} formatter={formatKwh} />
               ) : (
@@ -128,7 +139,7 @@ export const TrendChartCard = React.memo(function TrendChartCard({
         </div>
       </div>
 
-      {/* Chart 1: Clean single-y-axis Usage over time (kWh or Rand) */}
+      {/* Chart 1: Clean single-y-axis Usage over time (kWh or R) */}
       <div className="flex-1 pt-4">
         <UsageOverTimeChart
           embedded
@@ -137,6 +148,7 @@ export const TrendChartCard = React.memo(function TrendChartCard({
           onChangeGranularity={onChangeGranularity}
           currency={currency}
           onOpenQuickLog={onOpenQuickLog}
+          chartAccents={chartAccents}
           testId="trend-chart"
         />
       </div>

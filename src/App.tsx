@@ -16,10 +16,13 @@ import {
   calculateReadingUsage,
 } from './utils/usageAnalytics';
 import {
+  loadChartAccents,
   loadEntries,
+  saveChartAccents,
   saveEntries,
   triggerFileDownload,
 } from './services/storage';
+import { ChartAccents, DEFAULT_CHART_ACCENTS } from './utils/chartTheme';
 import { BezelCard } from './components/BezelCard';
 import { ChartsPanel } from './components/ChartsPanel';
 import { ConfirmActionModal, ConfirmDialogState } from './components/ConfirmActionModal';
@@ -29,6 +32,7 @@ import {
   SaveEntryPayload,
 } from './components/EntryFormPanel';
 import { ActiveTab, HeaderNav } from './components/HeaderNav';
+import { SettingsModal } from './components/SettingsModal';
 import { SummaryTableCard } from './components/SummaryTableCard';
 import { TrendChartCard } from './components/TrendChartCard';
 
@@ -51,11 +55,13 @@ function TabLoadingFallback() {
 
 export default function App() {
   const [entries, setEntries] = useState<ElectricityEntry[]>(() => loadEntries());
+  const [chartAccents, setChartAccents] = useState<ChartAccents>(() => loadChartAccents());
 
   // UI state
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [granularity, setGranularity] = useState<Granularity>('daily');
   const [quickLogOpen, setQuickLogOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ElectricityEntry | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
@@ -63,6 +69,10 @@ export default function App() {
   useEffect(() => {
     saveEntries(entries);
   }, [entries]);
+
+  useEffect(() => {
+    saveChartAccents(chartAccents);
+  }, [chartAccents]);
 
   useEffect(() => {
     if (!statusMessage) return;
@@ -107,6 +117,15 @@ export default function App() {
 
   const handleOpenReports = useCallback(() => {
     setActiveTab('reports');
+  }, []);
+
+  const handleOpenSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
+
+  const handleResetChartAccents = useCallback(() => {
+    setChartAccents({ ...DEFAULT_CHART_ACCENTS });
+    setStatusMessage('Reset chart color accents to default.');
   }, []);
 
   const handleSaveEntry = useCallback((payload: SaveEntryPayload) => {
@@ -199,6 +218,7 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenQuickLog={handleOpenQuickLog}
+        onOpenSettings={handleOpenSettings}
       />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-8 pt-4 sm:pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5">
@@ -258,6 +278,7 @@ export default function App() {
                   onChangeGranularity={setGranularity}
                   currency={CURRENCY}
                   onOpenQuickLog={handleOpenQuickLog}
+                  chartAccents={chartAccents}
                 />
               </div>
             </div>
@@ -273,6 +294,7 @@ export default function App() {
               currency={CURRENCY}
               includeUsageChart={false}
               onOpenQuickLog={handleOpenQuickLog}
+              chartAccents={chartAccents}
             />
 
             {/* Step 4: Summary, Manage Entries (Edit/Delete), CSV & Reports */}
@@ -311,6 +333,7 @@ export default function App() {
               entries={entries}
               currency={CURRENCY}
               onStatusMessage={setStatusMessage}
+              chartAccents={chartAccents}
             />
           </Suspense>
         )}
@@ -325,6 +348,15 @@ export default function App() {
         editingEntry={editingEntry}
         onSave={handleSaveEntry}
         onCancel={handleCloseQuickLog}
+      />
+
+      {/* Settings Modal (Chart Color Accents) */}
+      <SettingsModal
+        open={settingsOpen}
+        accents={chartAccents}
+        onChangeAccents={setChartAccents}
+        onResetAccents={handleResetChartAccents}
+        onClose={() => setSettingsOpen(false)}
       />
 
       {/* Delete Confirmation Modal */}
