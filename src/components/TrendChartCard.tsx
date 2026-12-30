@@ -57,7 +57,7 @@ export const TrendChartCard = React.memo(function TrendChartCard({
                 : 'Usage & Key Totals'}
             </h2>
             <p className="mt-0.5 text-xs text-[#5B616A]">
-              Track remaining units, run-out date, and estimated electricity usage in kWh or rand.
+              Track remaining units, run-out date, and estimated electricity usage in kWh or R.
             </p>
           </div>
         </div>

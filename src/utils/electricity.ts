@@ -10,7 +10,7 @@ import {
 } from '../types/energy';
 
 export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
-  ZAR: { code: 'ZAR', symbol: 'R', label: 'South African Rand (R)' },
+  ZAR: { code: 'ZAR', symbol: 'R', label: 'R' },
 };
 
 export function round2(value: number): number {

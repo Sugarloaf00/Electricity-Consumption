@@ -260,7 +260,7 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
             {(
               [
                 { id: 'kwh', label: 'kWh' },
-                { id: 'rand', label: `Rand (${currencySymbol})` },
+                { id: 'rand', label: currencySymbol },
               ] as const
             ).map((item) => (
               <button
@@ -268,7 +268,7 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
                 type="button"
                 onClick={() => setUnit(item.id)}
                 aria-pressed={unit === item.id}
-                className={`min-h-[34px] px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
+                className={`min-h-[34px] min-w-[42px] px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
                   unit === item.id
                     ? 'bg-white text-[#111315] shadow-xs'
                     : 'text-[#5B616A] hover:text-[#111315]'
@@ -319,7 +319,7 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
           </div>
 
           <span className="text-[11px] font-mono tabular-nums text-[#5B616A]">
-            Y-axis: {unit === 'kwh' ? 'kWh' : `Rand (${currencySymbol})`}
+            Y-axis: {unit === 'kwh' ? 'kWh' : currencySymbol}
           </span>
         </div>
       )}
@@ -363,7 +363,7 @@ export const UsageOverTimeChart = React.memo(function UsageOverTimeChart({
             No purchase price logged yet
           </p>
           <p className="mt-1 text-xs sm:text-sm text-[#5B616A] max-w-md">
-            Rand estimates are calculated strictly from your own electricity purchases. Log at least
+            Cost estimates in {currencySymbol} are calculated strictly from your own electricity purchases. Log at least
             one purchase, or switch back to kWh.
           </p>
         </div>
@@ -767,7 +767,7 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
           Monthly Paid vs Value Used
         </h3>
         <p className="mt-0.5 text-xs text-[#5B616A]">
-          Compare cash spent on top-ups with the estimated rand value of electricity used each
+          Compare cash spent on top-ups with the estimated {currencySymbol} value of electricity used each
           month.
         </p>
 
@@ -825,7 +825,7 @@ const MonthlyPaidVsUsedChart = React.memo(function MonthlyPaidVsUsedChart({
               </span>
             </div>
             <span className="text-[11px] font-mono tabular-nums text-[#5B616A]">
-              Y-axis: Rand ({currencySymbol})
+              Y-axis: {currencySymbol}
             </span>
           </div>
 
@@ -966,7 +966,7 @@ const PurchaseUnitPriceChart = React.memo(function PurchaseUnitPriceChart({
           Cost per kWh by Purchase
         </h3>
         <p className="mt-0.5 text-xs text-[#5B616A]">
-          Effective rand paid per kWh for each top-up — calculated directly from your receipts.
+          Effective {currencySymbol} paid per kWh for each top-up — calculated directly from your logs.
         </p>
 
         {summary.weightedAvgRate !== null && (
