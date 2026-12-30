@@ -109,27 +109,6 @@ sequenceDiagram
 
 ---
 
-## GitHub Pages CI/CD Pipeline
-
-```mermaid
-flowchart LR
-    Push[Push to main branch] --> Checkout[Checkout Code]
-    Checkout --> Install[Install Dependencies]
-    Install --> Test[Run node:test Unit Tests]
-    Test --> Lint[TypeScript Check tsc --noEmit]
-    Lint --> Build[Vite Build ./dist with relative base]
-    Build --> Upload[Upload Pages Artifact]
-    Upload --> Deploy[Live on GitHub Pages]
-```
-
-### How to Enable GitHub Pages
-1. Push this project to your GitHub repository.
-2. Open your repository on GitHub and go to **Settings → Pages**.
-3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. The included `.github/workflows/deploy-pages.yml` workflow will automatically test, type-check, build, and publish your site at `https://<your-username>.github.io/<your-repo-name>/`.
-
----
-
 ## Local Development & Testing
 
 ```bash
