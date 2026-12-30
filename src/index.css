@@ -48,7 +48,7 @@
 }
 
 .animate-soft-reveal {
-  animation: softReveal 560ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: softReveal 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 .animate-delay-1 {

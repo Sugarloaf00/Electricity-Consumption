@@ -33,7 +33,7 @@ jobs:
         run: bun install --frozen-lockfile || bun install
 
       - name: Run unit tests
-        run: ./node_modules/.bin/tsx --test src/utils/electricity.test.ts
+        run: ./node_modules/.bin/tsx --test src/utils/electricity.test.ts src/utils/usageAnalytics.test.ts
 
       - name: Type-check codebase
         run: bun run lint

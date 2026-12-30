@@ -12,12 +12,16 @@ import {
   reconcileMeterTimeline,
 } from './utils/electricity';
 import {
+  buildBalanceRunwayForecast,
+  calculateReadingUsage,
+} from './utils/usageAnalytics';
+import {
   loadEntries,
   saveEntries,
   triggerFileDownload,
 } from './services/storage';
 import { BezelCard } from './components/BezelCard';
-import { ChartsCarouselRow } from './components/ChartsCarouselRow';
+import { ChartsPanel } from './components/ChartsPanel';
 import { ConfirmActionModal, ConfirmDialogState } from './components/ConfirmActionModal';
 import {
   EntryFormPanel,
@@ -40,7 +44,7 @@ const CURRENCY: CurrencyCode = 'ZAR';
 function TabLoadingFallback() {
   return (
     <div className="py-12 flex items-center justify-center">
-      <div className="h-6 w-6 rounded-full border-2 border-emerald-600/25 border-t-emerald-600 dark:border-emerald-400/25 dark:border-t-emerald-400 animate-spin" />
+      <div className="h-6 w-6 rounded-full border-2 border-emerald-600/25 border-t-emerald-600 animate-spin" />
     </div>
   );
 }
@@ -66,8 +70,15 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  // Single chronological reconciliation reused across KPIs, charts, and summary tables
+  // Single chronological reconciliation + reading-based usage analytics reused across KPIs & charts
   const reconciledEntries = useMemo(() => reconcileMeterTimeline(entries), [entries]);
+
+  const usageAnalytics = useMemo(() => calculateReadingUsage(entries), [entries]);
+
+  const balanceForecast = useMemo(
+    () => buildBalanceRunwayForecast(entries, usageAnalytics, getTodayIsoDate()),
+    [entries, usageAnalytics]
+  );
 
   const summaries = useMemo(
     () => aggregateEntries(entries, granularity, reconciledEntries),
@@ -240,7 +251,8 @@ export default function App() {
                 <TrendChartCard
                   stepNumber={2}
                   className="h-full"
-                  summaries={summaries}
+                  usage={usageAnalytics}
+                  forecast={balanceForecast}
                   metrics={metrics}
                   granularity={granularity}
                   onChangeGranularity={setGranularity}
@@ -250,14 +262,17 @@ export default function App() {
               </div>
             </div>
 
-            {/* Step 3: Horizontally Scrollable Multi-Chart Row (No Visible Scrollbar) */}
-            <ChartsCarouselRow
+            {/* Step 3: Clean Question-Driven Insights (Runway, Monthly Paid vs Used, Purchase Unit Price) */}
+            <ChartsPanel
               stepNumber={3}
               entries={entries}
-              reconciledEntries={reconciledEntries}
-              summaries={summaries}
+              usage={usageAnalytics}
+              forecast={balanceForecast}
               granularity={granularity}
+              onChangeGranularity={setGranularity}
               currency={CURRENCY}
+              includeUsageChart={false}
+              onOpenQuickLog={handleOpenQuickLog}
             />
 
             {/* Step 4: Summary, Manage Entries (Edit/Delete), CSV & Reports */}

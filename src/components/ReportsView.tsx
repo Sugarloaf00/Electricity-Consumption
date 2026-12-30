@@ -1,15 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
   CalendarBlank,
   Check,
   DownloadSimple,
@@ -21,11 +11,9 @@ import {
   CurrencyCode,
   ElectricityEntry,
   Granularity,
-  PeriodSummary,
   ReportFilterMode,
 } from '../types/energy';
 import {
-  CURRENCIES,
   aggregateEntries,
   buildCsvReport,
   computeOverviewMetrics,
@@ -35,10 +23,17 @@ import {
   formatMoney,
   getAvailableMonths,
   getTodayIsoDate,
+  round2,
 } from '../utils/electricity';
+import {
+  UsageCalculationResult,
+  buildBalanceRunwayForecast,
+  calculateReadingUsage,
+} from '../utils/usageAnalytics';
 import { triggerFileDownload } from '../services/storage';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BezelCard, PrimaryPillButton } from './BezelCard';
+import { UsageOverTimeChart } from './ChartsPanel';
 
 interface ReportsViewProps {
   entries: ElectricityEntry[];
@@ -79,6 +74,46 @@ export function ReportsView({
     [entries, filterMode, selectedMonths, startDate, endDate]
   );
 
+  // Calculate reading-to-reading usage on full timeline first so cross-boundary readings keep accuracy,
+  // then slice daily usage buckets to the active report filter.
+  const fullUsage = useMemo(() => calculateReadingUsage(entries), [entries]);
+
+  const filteredUsage: UsageCalculationResult = useMemo(() => {
+    const matchesDate = (isoDate: string): boolean => {
+      if (filterMode === 'all') return true;
+      if (filterMode === 'months') {
+        if (selectedMonths.length === 0) return false;
+        return selectedMonths.includes(isoDate.slice(0, 7));
+      }
+      if (startDate && isoDate < startDate) return false;
+      if (endDate && isoDate > endDate) return false;
+      return true;
+    };
+
+    const dailyUsage = fullUsage.dailyUsage.filter((d) => matchesDate(d.date));
+    const totalMeasuredUsedKwh = round2(
+      dailyUsage.reduce((sum, d) => sum + d.usedKwh, 0)
+    );
+    const totalEstimatedValueRand = fullUsage.hasPricing
+      ? round2(dailyUsage.reduce((sum, d) => sum + (d.estimatedValueRand ?? 0), 0))
+      : null;
+
+    return {
+      ...fullUsage,
+      dailyUsage,
+      totalMeasuredUsedKwh,
+      totalEstimatedValueRand,
+      missingPurchaseIntervals: fullUsage.missingPurchaseIntervals.filter(
+        (i) => matchesDate(i.endDate) || matchesDate(i.startDate)
+      ),
+    };
+  }, [fullUsage, filterMode, selectedMonths, startDate, endDate]);
+
+  const forecast = useMemo(
+    () => buildBalanceRunwayForecast(entries, fullUsage, getTodayIsoDate()),
+    [entries, fullUsage]
+  );
+
   const reportSummaries = useMemo(
     () => aggregateEntries(filteredEntries, granularity),
     [filteredEntries, granularity]
@@ -88,6 +123,32 @@ export function ReportsView({
     () => computeOverviewMetrics(filteredEntries),
     [filteredEntries]
   );
+
+  const avgDailyMeasuredKwh = useMemo(() => {
+    if (filteredUsage.dailyUsage.length === 0) return 0;
+    return round2(
+      filteredUsage.totalMeasuredUsedKwh / filteredUsage.dailyUsage.length
+    );
+  }, [filteredUsage]);
+
+  const avgDailyMeasuredRand = useMemo(() => {
+    if (
+      filteredUsage.dailyUsage.length === 0 ||
+      filteredUsage.totalEstimatedValueRand === null
+    ) {
+      return null;
+    }
+    return round2(
+      filteredUsage.totalEstimatedValueRand / filteredUsage.dailyUsage.length
+    );
+  }, [filteredUsage]);
+
+  const peakUsageDay = useMemo(() => {
+    if (filteredUsage.dailyUsage.length === 0) return null;
+    return filteredUsage.dailyUsage.reduce((best, cur) =>
+      cur.usedKwh > best.usedKwh ? cur : best
+    );
+  }, [filteredUsage.dailyUsage]);
 
   const rangeLabel = useMemo(() => {
     if (filterMode === 'all') return 'All Logged Dates';
@@ -129,21 +190,14 @@ export function ReportsView({
     onStatusMessage(`Exported CSV report for ${rangeLabel}.`);
   };
 
-  const currencySymbol = CURRENCIES[currency]?.symbol ?? 'R';
-  const gridStroke = 'rgba(17,19,21,0.07)';
-  const axisTick = '#5B616A';
-  const boughtFill = '#059669';
-  const usedFill = '#0284C7';
-  const costStroke = '#D97706';
-
   return (
     <div className="space-y-5 animate-soft-reveal">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 no-print">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#111315] dark:text-[#F4F5F7]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#111315]">
             Usage Reports
           </h1>
-          <p className="mt-0.5 text-xs sm:text-sm text-[#5B616A] dark:text-[#949BA6]">
+          <p className="mt-0.5 text-xs sm:text-sm text-[#5B616A]">
             Pick any months or custom dates to generate a visual summary and export to CSV or PDF.
           </p>
         </div>
@@ -168,7 +222,7 @@ export function ReportsView({
         </div>
       </div>
 
-      {/* Step 1: Filter & Date Range Controls */}
+      {/* Filter & Date Range Controls */}
       <BezelCard className="no-print" innerClassName="p-4 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -176,9 +230,9 @@ export function ReportsView({
               size={18}
               weight="light"
               aria-hidden="true"
-              className="text-emerald-600 dark:text-emerald-400 shrink-0"
+              className="text-[#059669] shrink-0"
             />
-            <span className="font-display text-sm font-bold text-[#111315] dark:text-[#F4F5F7]">
+            <span className="font-display text-sm font-bold text-[#111315]">
               Choose What to Include
             </span>
           </div>
@@ -188,7 +242,7 @@ export function ReportsView({
             <div
               role="group"
               aria-label="Report date filter mode"
-              className="inline-flex flex-wrap max-w-full p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.06]"
+              className="inline-flex flex-wrap max-w-full p-1 rounded-xl bg-black/[0.04]"
             >
               {(
                 [
@@ -202,10 +256,10 @@ export function ReportsView({
                   type="button"
                   onClick={() => setFilterMode(opt.id)}
                   aria-pressed={filterMode === opt.id}
-                  className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
                     filterMode === opt.id
-                      ? 'bg-white dark:bg-[#1E232B] text-[#111315] dark:text-[#F4F5F7] shadow-xs'
-                      : 'text-[#5B616A] dark:text-[#949BA6] hover:text-[#111315] dark:hover:text-[#F4F5F7]'
+                      ? 'bg-white text-[#111315] shadow-xs'
+                      : 'text-[#5B616A] hover:text-[#111315]'
                   }`}
                 >
                   {opt.label}
@@ -217,7 +271,7 @@ export function ReportsView({
             <div
               role="group"
               aria-label="Report summary grouping"
-              className="inline-flex max-w-full p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.06]"
+              className="inline-flex max-w-full p-1 rounded-xl bg-black/[0.04]"
             >
               {(
                 [
@@ -231,10 +285,10 @@ export function ReportsView({
                   type="button"
                   onClick={() => setGranularity(opt.id)}
                   aria-pressed={granularity === opt.id}
-                  className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
                     granularity === opt.id
-                      ? 'bg-white dark:bg-[#1E232B] text-[#111315] dark:text-[#F4F5F7] shadow-xs'
-                      : 'text-[#5B616A] dark:text-[#949BA6] hover:text-[#111315] dark:hover:text-[#F4F5F7]'
+                      ? 'bg-white text-[#111315] shadow-xs'
+                      : 'text-[#5B616A] hover:text-[#111315]'
                   }`}
                 >
                   {opt.label}
@@ -246,8 +300,8 @@ export function ReportsView({
 
         {/* Multi-Month Selector */}
         {filterMode === 'months' && (
-          <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.07] space-y-2.5 animate-soft-reveal">
-            <div className="flex items-center justify-between gap-2 text-xs text-[#5B616A] dark:text-[#949BA6]">
+          <div className="pt-3 border-t border-black/[0.06] space-y-2.5 animate-soft-reveal">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#5B616A]">
               <span>Click one or more months to include in your report:</span>
               {availableMonths.length > 1 && (
                 <button
@@ -259,14 +313,16 @@ export function ReportsView({
                         : availableMonths.map((m) => m.key)
                     )
                   }
-                  className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="font-medium text-[#047857] hover:underline cursor-pointer"
                 >
-                  {selectedMonths.length === availableMonths.length ? 'Select Latest' : 'Select All'}
+                  {selectedMonths.length === availableMonths.length
+                    ? 'Select Latest'
+                    : 'Select All'}
                 </button>
               )}
             </div>
             {availableMonths.length === 0 ? (
-              <p className="text-xs text-[#5B616A] dark:text-[#949BA6]">
+              <p className="text-xs text-[#5B616A]">
                 Log at least one entry first to choose specific months.
               </p>
             ) : (
@@ -279,10 +335,10 @@ export function ReportsView({
                       type="button"
                       onClick={() => toggleMonth(month.key)}
                       aria-pressed={active}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
                         active
-                          ? 'bg-[#111315] dark:bg-emerald-500 text-white dark:text-[#08090B]'
-                          : 'bg-[#F6F6F3] dark:bg-[#0D1014] text-[#374151] dark:text-[#D1D5DB] ring-1 ring-black/[0.08] dark:ring-white/[0.1] hover:ring-emerald-600/40'
+                          ? 'bg-[#111315] text-white'
+                          : 'bg-[#F6F6F3] text-[#374151] ring-1 ring-black/[0.08] hover:ring-[#059669]/40'
                       }`}
                     >
                       {active && <Check size={13} weight="bold" />}
@@ -298,11 +354,11 @@ export function ReportsView({
 
         {/* Custom Date Range Inputs */}
         {filterMode === 'custom' && (
-          <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.07] grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg animate-soft-reveal">
+          <div className="pt-3 border-t border-black/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg animate-soft-reveal">
             <div>
               <label
                 htmlFor="report-start-date"
-                className="block text-xs font-medium text-[#374151] dark:text-[#D1D5DB] mb-1"
+                className="block text-xs font-medium text-[#374151] mb-1"
               >
                 From Date
               </label>
@@ -311,13 +367,13 @@ export function ReportsView({
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full min-w-0 max-w-full appearance-none h-10 px-3.5 rounded-xl bg-[#F6F6F3] dark:bg-[#0D1014] dark:[color-scheme:dark] text-base sm:text-sm font-mono tabular-nums text-[#111315] dark:text-[#F4F5F7] ring-1 ring-black/[0.08] dark:ring-white/[0.1] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full min-w-0 max-w-full appearance-none h-10 px-3.5 rounded-xl bg-[#F6F6F3] text-base sm:text-sm font-mono tabular-nums text-[#111315] ring-1 ring-black/[0.08] focus:outline-none focus:ring-2 focus:ring-[#059669]"
               />
             </div>
             <div>
               <label
                 htmlFor="report-end-date"
-                className="block text-xs font-medium text-[#374151] dark:text-[#D1D5DB] mb-1"
+                className="block text-xs font-medium text-[#374151] mb-1"
               >
                 To Date
               </label>
@@ -326,7 +382,7 @@ export function ReportsView({
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full min-w-0 max-w-full appearance-none h-10 px-3.5 rounded-xl bg-[#F6F6F3] dark:bg-[#0D1014] dark:[color-scheme:dark] text-base sm:text-sm font-mono tabular-nums text-[#111315] dark:text-[#F4F5F7] ring-1 ring-black/[0.08] dark:ring-white/[0.1] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full min-w-0 max-w-full appearance-none h-10 px-3.5 rounded-xl bg-[#F6F6F3] text-base sm:text-sm font-mono tabular-nums text-[#111315] ring-1 ring-black/[0.08] focus:outline-none focus:ring-2 focus:ring-[#059669]"
               />
             </div>
           </div>
@@ -335,17 +391,17 @@ export function ReportsView({
 
       {/* Live Visual Report Preview */}
       <BezelCard innerClassName="p-4 sm:p-7 space-y-5 sm:space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-black/[0.06] dark:border-white/[0.07]">
+        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-black/[0.06]">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-600/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#059669]/10 text-[#047857] flex items-center justify-center shrink-0">
               <FileText size={20} weight="light" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#111315] dark:text-[#F4F5F7]">
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#111315]">
                 Electricity Usage Report
               </h2>
-              <p className="mt-0.5 text-xs text-[#5B616A] dark:text-[#949BA6] break-words">
-                Period: <span className="font-medium text-[#111315] dark:text-[#F4F5F7]">{rangeLabel}</span> ·{' '}
+              <p className="mt-0.5 text-xs text-[#5B616A] break-words">
+                Period: <span className="font-medium text-[#111315]">{rangeLabel}</span> ·{' '}
                 {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
               </p>
             </div>
@@ -354,10 +410,10 @@ export function ReportsView({
 
         {filteredEntries.length === 0 ? (
           <div className="py-12 text-center space-y-1.5">
-            <p className="font-display text-base font-semibold text-[#111315] dark:text-[#F4F5F7]">
+            <p className="font-display text-base font-semibold text-[#111315]">
               No entries in this date range
             </p>
-            <p className="text-sm text-[#5B616A] dark:text-[#949BA6]">
+            <p className="text-sm text-[#5B616A]">
               Pick another month or date range above, or log your first purchase in Overview.
             </p>
           </div>
@@ -365,208 +421,127 @@ export function ReportsView({
           <>
             {/* 4 Headline Report Figures */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] dark:bg-[#0D1014] border border-black/[0.05] dark:border-white/[0.06] min-w-0">
-                <div className="text-[11px] sm:text-xs text-[#5B616A] dark:text-[#949BA6]">Total Paid</div>
-                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#111315] dark:text-[#F4F5F7] truncate">
+              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] border border-black/[0.05] min-w-0">
+                <div className="text-[11px] sm:text-xs text-[#5B616A]">Total Paid</div>
+                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#111315] truncate">
                   <AnimatedNumber
                     value={reportMetrics.totalCost}
                     formatter={(v) => formatMoney(v, currency)}
                   />
                 </div>
-                <div className="mt-1 text-[11px] font-mono text-[#5B616A] dark:text-[#949BA6] truncate">
+                <div className="mt-1 text-[11px] font-mono text-[#5B616A] truncate">
                   {reportMetrics.purchaseCount}{' '}
                   {reportMetrics.purchaseCount === 1 ? 'purchase' : 'purchases'}
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] dark:bg-[#0D1014] border border-black/[0.05] dark:border-white/[0.06] min-w-0">
-                <div className="text-[11px] sm:text-xs text-[#5B616A] dark:text-[#949BA6]">Units Bought</div>
-                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
+              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] border border-black/[0.05] min-w-0">
+                <div className="text-[11px] sm:text-xs text-[#5B616A]">Units Bought</div>
+                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#047857] truncate">
                   <AnimatedNumber value={reportMetrics.totalBoughtKwh} formatter={formatKwh} />
                 </div>
-                <div className="mt-1 text-[11px] font-mono text-[#5B616A] dark:text-[#949BA6] truncate">
-                  Avg {formatKwh(reportMetrics.avgDailyKwh)} / day
+                <div className="mt-1 text-[11px] font-mono text-[#5B616A] truncate">
+                  {reportMetrics.avgRate > 0
+                    ? `${formatMoney(reportMetrics.avgRate, currency)} / kWh avg`
+                    : 'No purchases'}
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] dark:bg-[#0D1014] border border-black/[0.05] dark:border-white/[0.06] min-w-0">
-                <div className="text-[11px] sm:text-xs text-[#5B616A] dark:text-[#949BA6]">Actual Used</div>
-                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-sky-700 dark:text-sky-400 truncate">
-                  <AnimatedNumber value={reportMetrics.totalUsedKwh} formatter={formatKwh} />
-                </div>
-                <div className="mt-1 text-[11px] font-mono text-[#5B616A] dark:text-[#949BA6] truncate">
-                  {reportMetrics.readingCount}{' '}
-                  {reportMetrics.readingCount === 1 ? 'meter check' : 'meter checks'}
-                </div>
-              </div>
-
-              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] dark:bg-[#0D1014] border border-black/[0.05] dark:border-white/[0.06] min-w-0">
-                <div className="text-[11px] sm:text-xs text-[#5B616A] dark:text-[#949BA6]">Avg Price / kWh</div>
-                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#111315] dark:text-[#F4F5F7] truncate">
+              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] border border-black/[0.05] min-w-0">
+                <div className="text-[11px] sm:text-xs text-[#5B616A]">Measured Usage</div>
+                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#0369A1] truncate">
                   <AnimatedNumber
-                    value={reportMetrics.avgRate}
-                    formatter={(v) => formatMoney(v, currency)}
+                    value={filteredUsage.totalMeasuredUsedKwh}
+                    formatter={formatKwh}
                   />
                 </div>
-                <div className="mt-1 text-[11px] font-mono text-[#5B616A] dark:text-[#949BA6] truncate">
-                  {reportMetrics.currentMeterBalance !== null
-                    ? `Bal: ${formatKwh(reportMetrics.currentMeterBalance)}`
-                    : '—'}
+                <div className="mt-1 text-[11px] font-mono text-[#5B616A] truncate">
+                  {avgDailyMeasuredKwh > 0
+                    ? `~${formatKwh(avgDailyMeasuredKwh)}/day est.`
+                    : `${reportMetrics.readingCount} ${reportMetrics.readingCount === 1 ? 'reading' : 'readings'}`}
+                </div>
+              </div>
+
+              <div className="rounded-2xl p-3 sm:p-4 bg-[#F6F6F3] border border-black/[0.05] min-w-0">
+                <div className="text-[11px] sm:text-xs text-[#5B616A]">Est. Usage Value</div>
+                <div className="mt-1 font-mono text-base sm:text-2xl font-semibold tabular-nums text-[#111315] truncate">
+                  {filteredUsage.totalEstimatedValueRand !== null ? (
+                    <AnimatedNumber
+                      value={filteredUsage.totalEstimatedValueRand}
+                      formatter={(v) => formatMoney(v, currency)}
+                    />
+                  ) : (
+                    '—'
+                  )}
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-[#5B616A] truncate">
+                  {avgDailyMeasuredRand !== null
+                    ? `~${formatMoney(avgDailyMeasuredRand, currency)}/day est.`
+                    : 'From your buys'}
                 </div>
               </div>
             </div>
 
-            {/* Fun Plain-English Highlights */}
-            <div className="rounded-2xl p-4 bg-emerald-600/[0.06] dark:bg-emerald-500/[0.08] border border-emerald-600/15 dark:border-emerald-400/20 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-display font-bold text-emerald-800 dark:text-emerald-300">
+            {/* Plain-English Report Highlights */}
+            <div className="rounded-2xl p-4 bg-[#059669]/[0.06] border border-[#059669]/15 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-display font-bold text-[#065F46]">
                 <Sparkle size={15} weight="light" />
                 Report Highlights
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-[#374151] dark:text-[#D1D5DB]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-[#374151]">
                 <div>
-                  <span className="text-[#5B616A] dark:text-[#949BA6]">Peak Day: </span>
-                  <span className="font-mono font-semibold text-[#111315] dark:text-[#F4F5F7]">
-                    {reportMetrics.peakDay
-                      ? `${formatHumanDate(reportMetrics.peakDay.date)} (${formatKwh(reportMetrics.peakDay.kwh)})`
+                  <span className="text-[#5B616A]">Highest Est. Day: </span>
+                  <span className="font-mono font-semibold text-[#111315]">
+                    {peakUsageDay
+                      ? `${formatHumanDate(peakUsageDay.date)} (~${formatKwh(peakUsageDay.usedKwh)})`
                       : '—'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#5B616A] dark:text-[#949BA6]">Daily Spend Avg: </span>
-                  <span className="font-mono font-semibold text-[#111315] dark:text-[#F4F5F7]">
-                    {formatMoney(reportMetrics.avgDailyCost, currency)} / day
+                  <span className="text-[#5B616A]">Est. Daily Value: </span>
+                  <span className="font-mono font-semibold text-[#111315]">
+                    {avgDailyMeasuredRand !== null
+                      ? `~${formatMoney(avgDailyMeasuredRand, currency)} / day`
+                      : '—'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#5B616A] dark:text-[#949BA6]">Runway Estimate: </span>
-                  <span className="font-mono font-semibold text-[#111315] dark:text-[#F4F5F7]">
-                    {reportMetrics.estimatedDaysLeft !== null
-                      ? `~${reportMetrics.estimatedDaysLeft} days left on meter`
-                      : 'Add a meter reading to estimate'}
+                  <span className="text-[#5B616A]">Projected Run-Out: </span>
+                  <span className="font-mono font-semibold text-[#111315]">
+                    {forecast.projectedRunOutDate
+                      ? `${formatHumanDate(forecast.projectedRunOutDate)} (~${forecast.daysLeftFromToday ?? 0}d)`
+                      : 'Add 2 readings to project'}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Visual Report Chart */}
-            <div
-              key={`report-chart-${filterMode}-${granularity}-${filteredEntries.length}`}
-              className="w-full h-[230px]"
-              data-testid="report-chart"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
-                  data={reportSummaries}
-                  margin={{ top: 8, right: 4, left: 0, bottom: 2 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
-                  <XAxis
-                    dataKey="shortLabel"
-                    interval="preserveStartEnd"
-                    minTickGap={14}
-                    tick={{ fill: axisTick, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
-                    axisLine={false}
-                    tickLine={false}
-                    dy={6}
-                  />
-                  <YAxis
-                    yAxisId="kwh"
-                    tick={{ fill: axisTick, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={34}
-                  />
-                  <YAxis
-                    yAxisId="cost"
-                    orientation="right"
-                    tick={{ fill: axisTick, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={46}
-                    tickFormatter={(v) => `${currencySymbol}${v}`}
-                  />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload || payload.length === 0) return null;
-                      const row = payload[0].payload as PeriodSummary;
-                      return (
-                        <div className="rounded-xl p-3 bg-white dark:bg-[#191D24] border border-black/[0.08] dark:border-white/[0.12] shadow-lg text-xs">
-                          <div className="font-display font-semibold text-[#111315] dark:text-[#F4F5F7]">
-                            {row.label}
-                          </div>
-                          <div className="mt-1 font-mono tabular-nums space-y-0.5">
-                            <div className="text-emerald-700 dark:text-emerald-400">
-                              Bought: {formatKwh(row.boughtKwh)}
-                            </div>
-                            {row.usedKwh > 0 && (
-                              <div className="text-sky-700 dark:text-sky-400">
-                                Used: {formatKwh(row.usedKwh)}
-                              </div>
-                            )}
-                            <div className="text-amber-700 dark:text-amber-400 font-semibold">
-                              Paid: {formatMoney(row.totalCost, currency)}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Bar
-                    yAxisId="kwh"
-                    dataKey="boughtKwh"
-                    fill={boughtFill}
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={32}
-                    isAnimationActive={true}
-                    animationDuration={850}
-                    animationEasing="ease-out"
-                  />
-                  {reportSummaries.some((s) => s.usedKwh > 0) && (
-                    <Bar
-                      yAxisId="kwh"
-                      dataKey="usedKwh"
-                      fill={usedFill}
-                      radius={[6, 6, 0, 0]}
-                      maxBarSize={32}
-                      isAnimationActive={true}
-                      animationBegin={120}
-                      animationDuration={850}
-                      animationEasing="ease-out"
-                    />
-                  )}
-                  <Line
-                    yAxisId="cost"
-                    type="monotone"
-                    dataKey="totalCost"
-                    stroke={costStroke}
-                    strokeWidth={2.4}
-                    dot={{ r: 3.5, fill: costStroke, strokeWidth: 0 }}
-                    isAnimationActive={true}
-                    animationBegin={160}
-                    animationDuration={900}
-                    animationEasing="ease-out"
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
+            {/* Visual Report Chart — matches Overview ChartsPanel style (single y-axis, kWh or Rand) */}
+            <div className="pt-1">
+              <UsageOverTimeChart
+                embedded
+                usage={filteredUsage}
+                granularity={granularity}
+                currency={currency}
+                testId="report-chart"
+              />
             </div>
 
             {/* Mobile Period Breakdown List */}
-            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07] sm:hidden">
+            <div className="divide-y divide-black/[0.06] sm:hidden">
               {[...reportSummaries].reverse().map((row) => (
                 <div key={row.key} className="py-3 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-[#111315] dark:text-[#F4F5F7]">
-                      {row.label}
-                    </div>
-                    <div className="mt-0.5 text-xs font-mono tabular-nums text-[#5B616A] dark:text-[#949BA6]">
+                    <div className="text-sm font-medium text-[#111315]">{row.label}</div>
+                    <div className="mt-0.5 text-xs font-mono tabular-nums text-[#5B616A]">
                       Bought {formatKwh(row.boughtKwh)} · Used {formatKwh(row.usedKwh)}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="font-mono text-sm font-semibold tabular-nums text-[#111315] dark:text-[#F4F5F7]">
+                    <div className="font-mono text-sm font-semibold tabular-nums text-[#111315]">
                       {formatMoney(row.totalCost, currency)}
                     </div>
-                    <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#5B616A] dark:text-[#949BA6]">
+                    <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#5B616A]">
                       {row.avgRate > 0 ? `${formatMoney(row.avgRate, currency)}/kWh` : '—'}
                     </div>
                   </div>
@@ -578,7 +553,7 @@ export function ReportsView({
             <div className="hidden sm:block overflow-x-auto -mx-2 px-2">
               <table className="w-full text-left border-collapse min-w-[520px]">
                 <thead>
-                  <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-xs font-medium text-[#5B616A] dark:text-[#949BA6]">
+                  <tr className="border-b border-black/[0.07] text-xs font-medium text-[#5B616A]">
                     <th className="py-2.5 pr-4">Period</th>
                     <th className="py-2.5 px-3 text-right">Bought</th>
                     <th className="py-2.5 px-3 text-right">Used</th>
@@ -586,22 +561,22 @@ export function ReportsView({
                     <th className="py-2.5 pl-3 text-right">Total Paid</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-sm">
+                <tbody className="divide-y divide-black/[0.05] text-sm">
                   {[...reportSummaries].reverse().map((row) => (
                     <tr key={row.key}>
-                      <td className="py-3 pr-4 font-medium text-[#111315] dark:text-[#F4F5F7] whitespace-nowrap">
+                      <td className="py-3 pr-4 font-medium text-[#111315] whitespace-nowrap">
                         {row.label}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#047857]">
                         {formatKwh(row.boughtKwh)}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-700 dark:text-sky-400">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#0369A1]">
                         {formatKwh(row.usedKwh)}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#5B616A] dark:text-[#949BA6]">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#5B616A]">
                         {row.avgRate > 0 ? `${formatMoney(row.avgRate, currency)}/kWh` : '—'}
                       </td>
-                      <td className="py-3 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315] dark:text-[#F4F5F7]">
+                      <td className="py-3 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315]">
                         {formatMoney(row.totalCost, currency)}
                       </td>
                     </tr>
